@@ -1,0 +1,54 @@
+# Byte-compiled / caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments & dependencies
+.venv/
+venv/
+env/
+frontend/node_modules/
+frontend/dist/
+src/ultron/server/static/
+src/ultron/channels/whatsapp_baileys_bridge/node_modules/
+src/ultron/agents/claude_code_runner/node_modules/
+*.tsbuildinfo
+
+# Secrets & local user data (NEVER commit!)
+.env
+.env.*
+!.env.example
+cloud-keys.env
+cloud_usage.json
+*.key
+*.pem
+*.pfx
+*.p12
+.openjarvis/
+credentials.json
+token.json
+
+# Local runtime state / logs / databases
+*.sqlite
+*.db
+*.jsonl
+*.npz
+*.log
+*.tmp
+results/
+logs/
+/traces/
+
+# Build / IDE / OS
+dist/
+build/
+*.egg-info/
+*.egg
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

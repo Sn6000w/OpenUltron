@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-label="OpenUltron PL">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#ff2a1f" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#3a0707" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#070203" stop-opacity="1"/>
+    </radialGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ff2a1f"/>
+      <stop offset="50%" stop-color="#ff7a59"/>
+      <stop offset="100%" stop-color="#ff2a1f"/>
+    </linearGradient>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#ff2a1f" stroke-opacity="0.08" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="300" rx="18" fill="#070203"/>
+  <rect width="1200" height="300" rx="18" fill="url(#glow)"/>
+  <rect width="1200" height="300" rx="18" fill="url(#grid)"/>
+  <circle cx="600" cy="150" r="115" fill="none" stroke="#ff2a1f" stroke-opacity="0.24" stroke-width="2" stroke-dasharray="10 8"/>
+  <circle cx="600" cy="150" r="88" fill="none" stroke="#ff2a1f" stroke-opacity="0.36" stroke-width="1.5" stroke-dasharray="140 35"/>
+  <circle cx="600" cy="150" r="56" fill="#ff2a1f" fill-opacity="0.08" stroke="#ff2a1f" stroke-opacity="0.55" stroke-width="1.5"/>
+  <rect x="340" y="1" width="520" height="3" rx="1.5" fill="url(#accent)"/>
+  <rect x="340" y="296" width="520" height="3" rx="1.5" fill="url(#accent)"/>
+  <text x="600" y="142" text-anchor="middle" fill="#ffe8e4" font-family="Segoe UI, Consolas, monospace" font-size="60" font-weight="700" letter-spacing="20">U·L·T·R·O·N</text>
+  <text x="600" y="190" text-anchor="middle" fill="#ff8f85" font-family="Consolas, Segoe UI, monospace" font-size="18" font-weight="600" letter-spacing="6">OPENULTRON · POLSKI ASYSTENT AI · WINDOWS</text>
+  <text x="600" y="226" text-anchor="middle" fill="#c49a95" font-family="Segoe UI, sans-serif" font-size="15">Lokalna Ollama (Qwen 3.5 9B / 4B) · Klucze chmurowe (NVIDIA / OpenRouter / Gemini) · Hardening bezpieczeństwa</text>
+</svg>

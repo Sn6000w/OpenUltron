@@ -1,0 +1,14 @@
+{
+  "code": "pl",
+  "name": "Polish",
+  "script": "",
+  "tts_voice": "pl-PL-MarekNeural",
+  "yes": "tak|jasne|pewnie|zgoda|potwierdzam|wyślij|wyslij|zrób to|zrob to|dawaj|okej",
+  "yes_and": "tak|jasne|pewnie|zgoda|potwierdzam|okej",
+  "no": "nie|anuluj|przerwij|cofnij|odwołaj|odwolaj",
+  "remember": "zapamiętaj|zapamietaj|nie zapomnij|zanotuj|zapisz (to|sobie)",
+  "forget": "zapomnij|usuń|usun|skasuj|wymaż|wymaz",
+  "remind": "przypomnij|przypomnienie|budzik|obudź mnie|obudz mnie",
+  "latin_words": [],
+  "checked_by": "added for local Polish setup"
+}
