@@ -43,12 +43,14 @@ _PATTERNS = [
 ]
 # "password: hunter2", "PIN is 4821", "api key = abc..."
 _LABELLED = re.compile(
-    r"(?i)\b(password|passcode|passwd|pwd|pin|cvv|cvc|secret|api[ _-]?key|access[ _-]?token|auth[ _-]?token)"
-    r"(\s*(?:is|:|=|-)\s*)([^\s&]+)"
+    r"(?i)\b(password|passcode|passwd|pwd|pin|cvv|cvc|secret|api[ _-]?key|access[ _-]?token|auth[ _-]?token|"
+    r"has[łl]o|sekret|klucz[ _-]?api)"
+    r"(\s*(?:is|to|:|=|-)\s*)([^\s&]+)"
 )
-# "Your OTP is 482913", "verification code: 5521"
+# "Your OTP is 482913", "verification code: 5521", "kod jednorazowy: 482913"
 _OTP = re.compile(
-    r"(?i)\b(otp|one[- ]time|verification|security|login|sign[- ]?in|auth\w*|confirmation)\b"
+    r"(?i)\b(otp|one[- ]time|verification|security|login|sign[- ]?in|auth\w*|confirmation|"
+    r"jednorazow\w*|weryfikacyjn\w*|bezpiecze[ńn]stw\w*|logowani\w*|potwierdzeni\w*)\b"
     r"([^.\n\d]{0,40}?)\b(\d{4,8})\b"
 )
 _CARD = re.compile(r"\b(?:\d[ -]?){12,18}\d\b")

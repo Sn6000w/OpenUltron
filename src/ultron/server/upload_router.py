@@ -5,10 +5,11 @@ from __future__ import annotations
 import io
 import logging
 import uuid
+from pathlib import Path
 from typing import List, Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
-from pydantic import BaseModel
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from pydantic import BaseModel, ConfigDict, Field
 
 from ultron.connectors.store import KnowledgeStore
 from ultron.core.config import DEFAULT_CONFIG_DIR
@@ -22,6 +23,25 @@ router = APIRouter(prefix="/v1/connectors/upload", tags=["upload"])
 # ---------------------------------------------------------------------------
 
 _ALLOWED_EXTENSIONS = {".txt", ".md", ".csv", ".pdf", ".docx"}
+_MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB per file
+_MAX_FILES = 10
+_MAX_PASTE_CHARS = 500_000
+
+
+async def _read_bounded(upload: UploadFile, max_bytes: int = _MAX_FILE_BYTES) -> bytes:
+    """Read an uploaded file incrementally so oversized payloads cannot exhaust RAM."""
+    buf = bytearray()
+    while True:
+        chunk = await upload.read(64 * 1024)
+        if not chunk:
+            break
+        if len(buf) + len(chunk) > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File exceeds maximum allowed size ({max_bytes // (1024 * 1024)} MB).",
+            )
+        buf.extend(chunk)
+    return bytes(buf)
 
 
 def _chunk_text(text: str, max_chars: int = 1000) -> List[str]:
@@ -113,8 +133,10 @@ def _get_store() -> KnowledgeStore:
 
 
 class PasteRequest(BaseModel):
-    title: str = ""
-    content: str
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field("", max_length=200)
+    content: str = Field(..., max_length=_MAX_PASTE_CHARS)
 
 
 class IngestResponse(BaseModel):
@@ -128,8 +150,11 @@ class IngestResponse(BaseModel):
 
 
 @router.post("/ingest", response_model=IngestResponse)
-async def ingest_paste(body: PasteRequest) -> IngestResponse:
+async def ingest_paste(body: PasteRequest, request: Request) -> IngestResponse:
     """Ingest pasted text into the knowledge store."""
+    from ultron.server.ultron_brain import _check
+
+    _check(request, json_body=True)
     text = body.content.strip()
     if not text:
         raise HTTPException(status_code=400, detail="Content is empty")
@@ -154,15 +179,24 @@ async def ingest_paste(body: PasteRequest) -> IngestResponse:
 
 @router.post("/ingest/files", response_model=IngestResponse)
 async def ingest_files(
+    request: Request,
     files: List[UploadFile] = File(...),
     title: Optional[str] = Form(None),
 ) -> IngestResponse:
     """Ingest uploaded files into the knowledge store."""
+    from ultron.server.ultron_brain import _check
+
+    _check(request)
+    if len(files) > _MAX_FILES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Too many files (max {_MAX_FILES} per request).",
+        )
     store = _get_store()
     total_chunks = 0
 
     for upload in files:
-        filename = upload.filename or "untitled"
+        filename = Path(upload.filename or "untitled").name or "untitled"
         ext = ""
         if "." in filename:
             ext = "." + filename.rsplit(".", 1)[-1].lower()
@@ -174,14 +208,14 @@ async def ingest_files(
                 detail=(f"Unsupported file type: {ext}. Allowed: {allowed}"),
             )
 
-        data = await upload.read()
+        data = await _read_bounded(upload)
 
         # Parse content based on extension
         if ext in (".txt", ".md", ".csv"):
             try:
                 text = data.decode("utf-8")
             except UnicodeDecodeError:
-                text = data.decode("latin-1")
+                text = data.decode("cp1250", errors="replace")
         elif ext == ".pdf":
             text = _extract_text_from_pdf(data)
         elif ext == ".docx":

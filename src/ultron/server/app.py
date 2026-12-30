@@ -275,10 +275,10 @@ def create_app(
         _origins = [o.strip() for o in _env_origins.split(",") if o.strip()]
     else:
         _origins = [
-            "http://localhost:5173",
-            "http://127.0.0.1:5173",
-            "http://localhost:5174",
-            "http://127.0.0.1:5174",
+            f"http://{h}:{p}"
+            for h in ("localhost", "127.0.0.1")
+            for p in (*range(5173, 5183), *range(8000, 8010))
+        ] + [
             # Tauri 2 production webview origins:
             #   macOS / Linux / iOS  -> tauri://localhost
             #   Windows / Android    -> http://tauri.localhost (default),

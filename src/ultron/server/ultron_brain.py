@@ -326,7 +326,7 @@ def _endpoint(model: str) -> tuple[str, dict[str, str], str]:
 
 
 LOCAL_URL = ollama_host()
-LOCAL_MODEL = os.environ.get("OMNIROUTE_LOCAL_FALLBACK", "qwen3.5:2b")
+LOCAL_MODEL = os.environ.get("OMNIROUTE_LOCAL_FALLBACK", "qwen3.5:9b")
 
 # The yes and no words come from the language packs (src/ultron/languages).
 _YES = re.compile(

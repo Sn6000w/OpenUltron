@@ -2,6 +2,16 @@
 
 Wszystkie istotne zmiany w publicznym wydaniu **OpenUltron PL** (`Sn6000w/OpenUltron`).
 
+## v1.0.5 — Audyt bezpieczeństwa i spójności kodu (Windows)
+
+### Poprawki bezpieczeństwa i jakości
+- **`cloud_router.py`:** klucz `GEMINI_API_KEY` przeniesiony z parametru URL (`?key=`) do nagłówka `x-goog-api-key`, aby nie mógł wyciec w logach zapytań lub wyjątków.
+- **`upload_router.py`:** dodana ochrona CSRF (`_check`), `extra="forbid"`, limit rozmiaru pliku `10 MB` (odczyt strumieniowy → HTTP `413`), limit `10` plików naraz, sanitacja nazw plików (`Path.name`) oraz dekodowanie `cp1250` dla polskich plików `.txt`/`.csv`.
+- **`app.py`:** domyślna lista CORS rozszerzona na pełny zakres lokalnych portów HUD (`5173–5182` oraz `8000–8009`, bez `*`).
+- **`middleware.py`:** `Permissions-Policy` zmieniona na `camera=(self), microphone=(self), geolocation=()`, aby tryb wizji (kamera) działał na tym samym hoście przy zablokowanych stronach trzecich.
+- **`ultron_safety.py`:** dodane polskie wzorce redagowania haseł i kodów OTP (`hasło`, `sekret`, `klucz API`, `kod jednorazowy`, `kod weryfikacyjny`).
+- **Spójność modelu i czystość paczki:** domyślny `OMNIROUTE_LOCAL_FALLBACK` ujednolicony do `qwen3.5:9b` w `ultron_brain.py` i `openai_compat_engines.py`; usunięte martwe pliki `learning/optimize/` oraz `spec_search/external_adapter.py` zależne od wyciętego `evals` (`0` uszkodzonych importów w całym repozytorium).
+
 ## v1.0.0 — Wydanie publiczne (Windows)
 
 ### Nowości
