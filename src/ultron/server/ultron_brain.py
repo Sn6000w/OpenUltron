@@ -3978,34 +3978,69 @@ def _history_tail(limit: int) -> list[dict[str, Any]]:
     return [json.loads(x) for x in lines if x.strip()]
 
 
+class _HistoryEntry(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    id: str = Field(..., min_length=1, max_length=64)
+    role: str = Field(..., pattern=r"^(user|ultron)$")
+    text: str = Field(..., min_length=1, max_length=4000)
+    ts: float | None = None
+    from_device: str = Field("pc", alias="from", max_length=16)
+
+
+class _HistoryAddRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    entries: list[_HistoryEntry] = Field(default_factory=list, max_length=200)
+
+
+class _PresenceUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    state: str = Field("idle", max_length=20)
+
+
+class _DesktopSettingsUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    widget: bool | None = None
+    listening: bool | None = None
+    ollama_autostart: bool | None = None
+    private_voice: bool | None = None
+    voice: str | None = Field(None, max_length=64)
+
+
 @ultron_router.get("/v1/ultron/history")
-def ultron_history(request: Request, limit: int = 60) -> dict[str, Any]:
+def ultron_history(
+    request: Request, response: Response, limit: int = 60
+) -> dict[str, Any]:
     """The chat both the PC and the phone see (newest last)."""
     _check(request)
+    response.headers["Cache-Control"] = "no-store"
     return {"entries": _history_tail(max(1, min(limit, 500)))}
 
 
 @ultron_router.post("/v1/ultron/history")
-def ultron_history_add(request: Request, body: dict[str, Any]) -> dict[str, int]:
+def ultron_history_add(
+    request: Request, body: _HistoryAddRequest, response: Response
+) -> dict[str, int]:
     """Append chat lines (the PC after each reply, the phone when it reconnects).
     Each line has a client-made id, so a retried upload is not stored twice."""
     _check(request, json_body=True)
+    response.headers["Cache-Control"] = "no-store"
     seen = {e.get("id") for e in _history_tail(2000)}
     added = []
-    for e in (body.get("entries") or [])[:200]:
-        if not isinstance(e, dict) or e.get("role") not in ("user", "ultron"):
+    for e in body.entries:
+        if not e.text.strip() or e.id in seen:
             continue
-        text, eid = e.get("text"), str(e.get("id") or "")[:64]
-        if not isinstance(text, str) or not text.strip() or not eid or eid in seen:
-            continue
-        seen.add(eid)
+        seen.add(e.id)
         added.append(
             {
-                "id": eid,
-                "ts": float(e.get("ts") or time.time()),
-                "role": e["role"],
-                "text": text[:4000],
-                "from": "phone" if e.get("from") == "phone" else "pc",
+                "id": e.id,
+                "ts": float(e.ts or time.time()),
+                "role": e.role,
+                "text": e.text[:4000],
+                "from": "phone" if e.from_device == "phone" else "pc",
             }
         )
     if added:
@@ -4026,12 +4061,12 @@ def ultron_presence(request: Request) -> dict[str, Any]:
 
 
 @ultron_router.post("/v1/ultron/presence")
-def ultron_presence_set(request: Request, body: dict[str, Any]) -> dict[str, Any]:
+def ultron_presence_set(request: Request, body: _PresenceUpdate) -> dict[str, Any]:
     """The desktop app reports its voice state (idle, hearing, thinking, speaking...)."""
     _check(request, json_body=True)
     from ultron.server import sentinel_mode
 
-    sentinel_mode.set_presence(str(body.get("state", "idle"))[:20])
+    sentinel_mode.set_presence(body.state[:20])
     return {"ok": True}
 
 
@@ -4052,9 +4087,10 @@ def _desktop_settings_file() -> Any:
 
 
 @ultron_router.get("/v1/ultron/desktop-settings")
-def ultron_desktop_settings_get(request: Request) -> dict[str, Any]:
+def ultron_desktop_settings_get(request: Request, response: Response) -> dict[str, Any]:
     """Read desktop.json customization options (corner orb, voice, autostart)."""
     _check(request)
+    response.headers["Cache-Control"] = "no-store"
     path = _desktop_settings_file()
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
@@ -4272,20 +4308,24 @@ def ultron_providers_set(
 
 @ultron_router.post("/v1/ultron/desktop-settings")
 def ultron_desktop_settings_set(
-    body: dict[str, Any], request: Request
+    body: _DesktopSettingsUpdate, request: Request, response: Response
 ) -> dict[str, Any]:
     """Update allowed desktop.json options safely; desktop app reloads live."""
     _check(request, json_body=True)
     _rate_limit(request, "admin")
+    response.headers["Cache-Control"] = "no-store"
     from ultron import owner_lock
 
     if not owner_lock.allowed("desktop_settings"):
         raise HTTPException(status_code=403, detail="Owner lock is on")
-    unknown = set(body.keys()) - set(_DESKTOP_KEYS)
-    if unknown:
-        raise HTTPException(
-            status_code=400, detail=f"Nieznane pola ustawień: {', '.join(sorted(unknown))}"
-        )
+    updates = body.model_dump(exclude_none=True)
+    if "voice" in updates:
+        voice_val = str(updates["voice"]).strip()
+        if not _VOICE_RE.match(voice_val):
+            raise HTTPException(
+                status_code=400, detail="Nieprawidłowa nazwa głosu TTS"
+            )
+        updates["voice"] = voice_val
     path = _desktop_settings_file()
     try:
         cur = json.loads(path.read_text(encoding="utf-8"))
@@ -4293,21 +4333,7 @@ def ultron_desktop_settings_set(
             cur = {}
     except (OSError, ValueError):
         cur = {}
-    for k in _DESKTOP_KEYS:
-        if k in body:
-            if k == "voice":
-                voice_val = str(body[k]).strip()
-                if not _VOICE_RE.match(voice_val):
-                    raise HTTPException(
-                        status_code=400, detail="Nieprawidłowa nazwa głosu TTS"
-                    )
-                cur[k] = voice_val
-            else:
-                if not isinstance(body[k], bool):
-                    raise HTTPException(
-                        status_code=400, detail=f"Pole {k} musi być wartością logiczną"
-                    )
-                cur[k] = body[k]
+    cur.update(updates)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(cur, indent=1), encoding="utf-8")

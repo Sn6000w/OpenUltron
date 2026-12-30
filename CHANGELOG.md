@@ -2,6 +2,15 @@
 
 Wszystkie istotne zmiany w publicznym wydaniu **OpenUltron PL** (`Sn6000w/OpenUltron`).
 
+## v1.1.0 — Pełny hardening 40 punktów bezpieczeństwa i łaty CVE (Windows)
+
+### Bezpieczeństwo
+- **`owner_lock.py`:** klucz właściciela przechowywany wyłącznie jako hash `SHA-256` (`sha256:...`) porównywany przez `secrets.compare_digest`, z zablokowanym ACL NTFS (`SYSTEM`, `Administratorzy`, bieżący użytkownik; `0600` na POSIX).
+- **`phone_link.py`:** zablokowany ACL NTFS (`0600` na POSIX) dla pliku `phone.key`.
+- **`middleware.py`:** wzmocniony `Content-Security-Policy` o `object-src 'none'; base-uri 'self'; frame-ancestors 'none'`.
+- **`ultron_brain.py`:** zastąpiono 3 ostatnie nietypowane endpointy (`POST /v1/ultron/history`, `/presence`, `/desktop-settings`) ścisłymi modelami Pydantic (`extra="forbid"`, `strict=True` na `/desktop-settings`) i dodano `Cache-Control: no-store` na `/history` i `/desktop-settings`.
+- **Skan zależności (`pip-audit` + `npm audit`):** `npm audit --omit=dev` → `0` podatności; zaktualizowane `setuptools` (`84.2.1`, łaty `PYSEC-2026-3447`, `GHSA-xmj3-9gf7-h52w`) i `transformers` (`5.27.1`, łata `CVE-2026-145808`). Pozostaje wyłącznie `pillow 13.0.0` (`CVE-2026-137940`, brak wydanej łatki upstream).
+
 ## v1.0.5 — Audyt bezpieczeństwa i spójności kodu (Windows)
 
 ### Poprawki bezpieczeństwa i jakości

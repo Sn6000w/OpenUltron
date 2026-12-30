@@ -32,11 +32,38 @@ def paired() -> bool:
     return KEY.exists()
 
 
+def _lock_key_file(path) -> None:  # noqa: ANN001
+    """Restrict pairing key file strictly to the current user (+ SYSTEM/Admins)."""
+    import os
+    import sys
+
+    if sys.platform != "win32":
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
+        return
+    user = os.environ.get("USERNAME", "").strip()
+    grants = ["/grant:r", "*S-1-5-18:F", "*S-1-5-32-544:F"]
+    if user:
+        grants.append(f"{user}:F")
+    try:
+        subprocess.run(
+            ["icacls", str(path), "/inheritance:r", *grants],
+            capture_output=True,
+            timeout=5,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def pair() -> str:
     """Make the pairing key if missing (idempotent) and return it."""
     if not KEY.exists():
         KEY.parent.mkdir(parents=True, exist_ok=True)
         KEY.write_text(secrets.token_urlsafe(24), encoding="utf-8")
+        _lock_key_file(KEY)
     return KEY.read_text(encoding="utf-8").strip()
 
 

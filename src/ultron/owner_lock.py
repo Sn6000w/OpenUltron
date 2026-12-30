@@ -10,7 +10,11 @@ from Settings; off, Ultron runs open for anyone, like plain open source.
 
 from __future__ import annotations
 
+import hashlib
+import os
 import secrets
+import subprocess
+import sys
 from contextvars import ContextVar
 
 from ultron.core.paths import get_config_dir
@@ -23,16 +27,46 @@ OWNER_ONLY = {"self_dev", "restart", "providers", "desktop_settings", "quit"}
 owner_ok: ContextVar[bool] = ContextVar("owner_ok", default=False)
 
 
+def _hash_token(token: str) -> str:
+    return "sha256:" + hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _lock_key_file(path) -> None:  # noqa: ANN001
+    """Restrict owner key file strictly to the current user (+ SYSTEM/Admins)."""
+    if sys.platform != "win32":
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
+        return
+    user = os.environ.get("USERNAME", "").strip()
+    grants = ["/grant:r", "*S-1-5-18:F", "*S-1-5-32-544:F"]
+    if user:
+        grants.append(f"{user}:F")
+    try:
+        subprocess.run(
+            ["icacls", str(path), "/inheritance:r", *grants],
+            capture_output=True,
+            timeout=5,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def locked() -> bool:
     return KEY.exists()
 
 
 def enable() -> str:
-    """Turn the lock on (idempotent); return the key for this window to keep."""
+    """Turn the lock on; store only a SHA-256 hash on disk and return the raw key once."""
     if not KEY.exists():
         KEY.parent.mkdir(parents=True, exist_ok=True)
-        KEY.write_text(secrets.token_hex(32), encoding="utf-8")
-    return KEY.read_text(encoding="utf-8").strip()
+        raw = secrets.token_hex(32)
+        KEY.write_text(_hash_token(raw), encoding="utf-8")
+        _lock_key_file(KEY)
+        return raw
+    return ""
 
 
 def disable() -> None:
@@ -42,9 +76,11 @@ def disable() -> None:
 def verify(token: str | None) -> bool:
     if not token or not KEY.exists():
         return False
-    return secrets.compare_digest(
-        token.strip(), KEY.read_text(encoding="utf-8").strip()
-    )
+    stored = KEY.read_text(encoding="utf-8").strip()
+    presented = token.strip()
+    if stored.startswith("sha256:"):
+        return secrets.compare_digest(_hash_token(presented), stored)
+    return secrets.compare_digest(presented, stored)
 
 
 def allowed(name: str) -> bool:
